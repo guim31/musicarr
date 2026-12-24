@@ -20,3 +20,13 @@ export function safePathSegment(name: string | null | undefined, fallback = 'UNK
   if (!cleaned || /^\.+$/.test(cleaned)) return fallback;
   return cleaned;
 }
+
+/**
+ * Un segment du chemin est-il caché (`.Recycle.Bin`, `._piste.flac`) ?
+ *
+ * Les points de suspension en tête d'un titre (« ...at Mickey Cohen's ») n'en
+ * font pas un dossier caché.
+ */
+export function isHiddenPath(relativePath: string): boolean {
+  return relativePath.split(/[\\/]/).some(segment => /^\.[^.]/.test(segment));
+}

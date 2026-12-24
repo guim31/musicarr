@@ -5,6 +5,7 @@ import fs from 'fs';
 import db from '@/lib/db';
 
 import { CompareUtils } from '@/lib/CompareUtils';
+import { isHiddenPath } from '@/lib/pathSegment';
 import { UserFacingError } from '@/lib/userFacingError';
 
 export interface ScanUpdate {
@@ -124,6 +125,13 @@ export class LibraryService {
     for (const track of tracksToSave) {
       const existingTrack = db.prepare('SELECT id, path FROM tracks WHERE album_id = ? AND path = ?').get(albumId, track.filePath) as { id: number } | undefined;
       if (existingTrack) {
+        // Titre et numéro ont pu passer d'un fichier à l'autre (tags corrigés,
+        // pistes renumérotées, doublons) : la ligne qui occupe déjà la place
+        // faisait échouer l'UPDATE sur UNIQUE, et avec lui tout le scan. On la
+        // retire ; si son fichier existe encore, il est réinséré à son tour.
+        db.prepare(
+          'DELETE FROM tracks WHERE album_id = ? AND title = ? AND number = ? AND disc = ? AND id != ?',
+        ).run(albumId, track.title, track.number, track.disc, existingTrack.id);
         db.prepare(`
           UPDATE tracks SET 
             title = ?, artist = ?, number = ?, track_total = ?, disc = ?, disc_total = ?, 
@@ -290,7 +298,11 @@ export class LibraryService {
         throw new UserFacingError(`Le dossier à scanner n'existe pas : ${scanDir}`);
       }
 
-      const files = await glob('**/*.{flac,mp3,m4a,wav}', { cwd: scanDir, absolute: true });
+      // `dot` : un dossier « ...at Mickey Cohen's » n'est pas caché, et l'ignorer
+      // ferait passer son album pour disparu. Les vrais cachés restent écartés.
+      const files = (await glob('**/*.{flac,mp3,m4a,wav}', { cwd: scanDir, dot: true }))
+        .filter(file => !isHiddenPath(file))
+        .map(file => path.resolve(scanDir, file));
       console.log(`[Library] Found ${files.length} audio files`);
 
       if (files.length === 0) {
