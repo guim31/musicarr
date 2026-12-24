@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { safePathSegment } from '../src/lib/pathSegment.ts';
+import { isHiddenPath, safePathSegment } from '../src/lib/pathSegment.ts';
 
 test('conserve un nom ordinaire', () => {
   assert.equal(safePathSegment('IRON_MAIDEN'), 'IRON_MAIDEN');
@@ -28,4 +28,14 @@ test('se replie sur la valeur par défaut pour un nom vide', () => {
   assert.equal(safePathSegment(''), 'UNKNOWN');
   assert.equal(safePathSegment(null, 'Sans titre'), 'Sans titre');
   assert.equal(safePathSegment('///'), '_');
+});
+
+test('un dossier qui commence par des points de suspension n’est pas caché', () => {
+  assert.equal(isHiddenPath("CHICKENPOX/...at_Mickey_Cohen's/01-Intro.flac"), false);
+  assert.equal(isHiddenPath('ABBA/Gold/01-SOS.flac'), false);
+});
+
+test('la corbeille et les fichiers annexes restent écartés du scan', () => {
+  assert.equal(isHiddenPath('.Recycle.Bin/ABBA/01-SOS.flac'), true);
+  assert.equal(isHiddenPath('ABBA/Gold/._01-SOS.flac'), true);
 });
